@@ -46,6 +46,8 @@ def raiz_da_arvore(pasta: str) -> str:
 
 
 def discos_locais() -> list[str]:
+    if os.environ.get("AZCOL_DISCOS"):                  # só para teste automatizado
+        return [d for d in os.environ["AZCOL_DISCOS"].split(";") if d]
     if sys.platform != "win32":
         return ["/"]
     k32 = ctypes.windll.kernel32

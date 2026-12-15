@@ -1,0 +1,36 @@
+name: Teste no Windows
+# Só roda quando alguém manda rodar (Actions > Teste no Windows > Run workflow).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis zip
+      - run: gh release download base-python -p 'coletor-base-python-3.12-win64.zip' -D /tmp
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: scripts/montar.sh /tmp/coletor-base-python-3.12-win64.zip saida
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saida
+          path: saida/
+  windows:
+    needs: montar
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest cryptography
+      - run: python -m pytest -q testes
+      - uses: actions/download-artifact@v4
+        with:
+          name: saida
+          path: saida
+      - run: ./scripts/ci_windows.ps1
+        shell: pwsh

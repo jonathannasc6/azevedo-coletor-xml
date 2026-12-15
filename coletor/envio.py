@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 import smtplib
 import socket
 import ssl
@@ -26,7 +27,27 @@ class ErroEnvio(RuntimeError):
     pass
 
 
+class _SmtpPasta:
+    """Só para teste automatizado (variável AZCOL_SMTP_PASTA): grava as mensagens como .eml numa pasta."""
+
+    def __init__(self, pasta: str):
+        self.pasta = pasta
+
+    def login(self, usuario, senha):
+        pass
+
+    def send_message(self, m):
+        os.makedirs(self.pasta, exist_ok=True)
+        with open(os.path.join(self.pasta, f"{time.time_ns()}.eml"), "wb") as f:
+            f.write(bytes(m))
+
+    def quit(self):
+        pass
+
+
 def _conectar(cfg: dict, senha: str, fabrica=None):
+    if fabrica is None and os.environ.get("AZCOL_SMTP_PASTA"):
+        return _SmtpPasta(os.environ["AZCOL_SMTP_PASTA"])
     ctx = ssl.create_default_context()
     porta = int(cfg.get("smtp_porta") or 465)
     try:

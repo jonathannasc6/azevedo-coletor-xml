@@ -172,7 +172,8 @@ def test_descoberta_sobe_acima_das_pastas_de_data(base):
         ["", "x", "XML"])
     assert descoberta.parece_data("Dezembro") and descoberta.parece_data("202612") and not descoberta.parece_data(
         "Emissor")
-    assert descoberta.juntar(["/a/b", "/a", "/c"]) == ["/a", "/c"]
+    n = os.path.normpath
+    assert descoberta.juntar(["/a/b", "/a", "/c"]) == [n("/a"), n("/c")]
 
 
 # ------------------------------------------------------------------ envio
@@ -335,3 +336,23 @@ def test_rodada_completa(base, smtp):
     assert len(smtp.enviados) == n                                       # nada novo, nada repetido
     msg = message_from_bytes(bytes(smtp.enviados[0]), policy=politica)
     assert msg["From"] == "coletor@exemplo.com"
+
+
+# ------------------------------------------------------------------ só no Windows (rodam no CI)
+@pytest.mark.skipif(sys.platform != "win32", reason="DPAPI só existe no Windows")
+def test_dpapi_de_verdade(monkeypatch):
+    monkeypatch.delenv("AZCOL_TESTE", raising=False)
+    from coletor import dpapi
+    c = dpapi.proteger(b"abcdefghijklmnop")
+    assert b"abcdefgh" not in c and dpapi.abrir(c) == b"abcdefghijklmnop"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="trava do Windows")
+def test_trava_impede_duas_rodadas(tmp_path):
+    from coletor.trava import Ocupado, Trava
+    with Trava(tmp_path / "x.lock"):
+        with pytest.raises(Ocupado):
+            with Trava(tmp_path / "x.lock"):
+                pass
+    with Trava(tmp_path / "x.lock"):
+        pass
