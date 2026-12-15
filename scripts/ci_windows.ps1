@@ -69,3 +69,4 @@ schtasks /Query /TN "Azevedo Coletor de XML" 2>$null | Out-Null
 if ($LASTEXITCODE -eq 0) { Falha 'tarefa ficou depois de desinstalar' }
 if (Test-Path $dados) { Falha 'dados ficaram depois de desinstalar' }
 Write-Host 'TUDO OK'
+exit 0
