@@ -79,7 +79,7 @@ Function .onInit
   ${EndIf}
   SetShellVarContext all
   SetRegView 64
-  StrCpy $Dados "$COMMONAPPDATA\AzevedoColetor"
+  StrCpy $Dados "$APPDATA\AzevedoColetor"
   StrCpy $Preparado "0"
   InitPluginsDir
   ; reinstalação: pega a configuração atual (sem a senha)
@@ -261,6 +261,6 @@ Section "Uninstall"
   Pop $0
   RMDir /r "$SMPROGRAMS\${APP}"
   RMDir /r "$INSTDIR"
-  RMDir /r "$COMMONAPPDATA\AzevedoColetor"
+  RMDir /r "$APPDATA\AzevedoColetor"
   DeleteRegKey HKLM "${UNREG}"
 SectionEnd
