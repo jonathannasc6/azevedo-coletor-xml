@@ -10,9 +10,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis zip
-      - run: gh release download base-python -p 'coletor-base-python-3.12-win64.zip' -D /tmp
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: |
+          git fetch --depth 1 origin pacotes
+          git show origin/pacotes:coletor-base-python-3.12-win64.zip > /tmp/coletor-base-python-3.12-win64.zip
       - run: scripts/montar.sh /tmp/coletor-base-python-3.12-win64.zip saida
       - uses: actions/upload-artifact@v4
         with:

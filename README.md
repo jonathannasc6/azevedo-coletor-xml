@@ -18,7 +18,7 @@ não consegue buscá-las sozinho. O coletor pega o XML original no computador on
    Captura separa por empresa e ignora repetidos. Uma nota só conta como enviada quando o servidor de e-mail aceita.
 4. **Avisa quando algo para.** Manda um sinal de vida diário e avisos para o e-mail do escritório quando não acha
    pasta, uma pasta some, as notas param de aparecer, o envio falha há mais de 1 dia ou uma atualização é desfeita.
-5. **Se atualiza sozinho.** Uma vez por dia confere a última versão publicada aqui. Só instala pacote **assinado**
+5. **Se atualiza sozinho.** Uma vez por dia confere o ramo `atualizacoes` deste repositório. Só instala pacote **assinado**
    com a chave do escritório (Ed25519). Se a versão nova não abrir, volta sozinho para a anterior e avisa.
 
 Roda como **SYSTEM** pela tarefa agendada "Azevedo Coletor de XML". Funciona sem ninguém logado e na bateria, e
@@ -58,17 +58,22 @@ recupera a rodada perdida quando o computador liga.
 | `C:\ProgramData\AzevedoColetor\app` | versões vindas da atualização automática |
 | `C:\ProgramData\AzevedoColetor\situacao\situacao.html` | situação (Iniciar > Azevedo Coletor de XML) |
 
+## Ramos
+
+| Ramo | Conteúdo |
+|---|---|
+| `main` | código |
+| `atualizacoes` | `ultima.json` + `coletor-app-<versão>.zip` + `.sig`: o que os coletores instalados baixam |
+| `instaladores` | `AzevedoColetorXML-Setup-<versão>.exe` para instalar em cliente novo |
+| `pacotes` | `coletor-base-python-3.12-win64.zip` (Python para Windows usado para montar o instalador) |
+
 ## Publicar uma versão
 
 1. Suba `VERSAO` em `coletor/__init__.py` e rode os testes: `AZCOL_CHAVE_PRIVADA=<pem> python -m pytest testes`.
-2. Monte: `scripts/montar.sh <coletor-base-python-3.12-win64.zip> saida <chave_privada.pem>`. A base fica na
-   release `base-python`.
-3. Crie a release `v<versão>` com:
-   - `AzevedoColetorXML-Setup-<versão>.exe`;
-   - `coletor-app-<versão>.zip`;
-   - `coletor-app-<versão>.zip.sig`.
-
-   Uma versão marcada como *pre-release* não é instalada pelos clientes.
+2. Monte: `scripts/montar.sh <coletor-base-python-3.12-win64.zip> saida <chave_privada.pem>`.
+3. Ponha o `.exe` no ramo `instaladores`. Ponha o `.zip`, o `.sig` e o novo `ultima.json`
+   (`{"versao": "x.y.z", "pacote": "coletor-app-x.y.z.zip", "assinatura": "coletor-app-x.y.z.zip.sig"}`) no ramo
+   `atualizacoes`, nessa ordem: o `ultima.json` por último.
 
 A chave **privada** de assinatura nunca entra neste repositório. Sem ela, ninguém consegue publicar uma atualização
 que os coletores aceitem.

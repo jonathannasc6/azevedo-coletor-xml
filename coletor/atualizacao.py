@@ -1,4 +1,4 @@
-"""Atualização automática, uma vez por dia, pela última versão publicada no repositório do coletor no GitHub.
+"""Atualização automática, uma vez por dia, pela última versão publicada no ramo "atualizacoes" do repositório.
 
 Só instala pacote assinado com a chave do escritório (Ed25519; a chave pública está abaixo, a privada nunca vai
 para o repositório). Pacote sem assinatura válida, com versão diferente da anunciada ou com caminho estranho dentro
@@ -23,6 +23,7 @@ LOG = logging.getLogger("coletor.atualizacao")
 CHAVE_PUBLICA = bytes.fromhex("ed11ad7671b46d87047ed63ae3edaa9f63aae546a9594662d3e88636454f1fa6")
 MAX_PACOTE = 20 * 1024 * 1024
 DIA = 86400
+RAMO = "atualizacoes"
 
 
 class ErroAtualizacao(RuntimeError):
@@ -90,8 +91,15 @@ def _gravar(arq: Path, texto: str) -> None:
     os.replace(tmp, arq)
 
 
+def _raw(repo: str, arquivo: str) -> str:
+    return f"https://raw.githubusercontent.com/{repo}/{RAMO}/{arquivo}"
+
+
 def verificar(estado, cfg: dict, agora: float | None = None, baixar=_baixar, forcar: bool = False) -> str:
-    """Devolve a versão instalada agora (ou "" se nada mudou)."""
+    """Devolve a versão instalada agora (ou "" se nada mudou).
+
+    O ramo "atualizacoes" do repositório tem ultima.json ({"versao", "pacote", "assinatura"}) e os arquivos. O
+    ultima.json não é confiável por si: o que vale é a assinatura do pacote e a versão dentro dele."""
     agora = agora or time.time()
     if not forcar and agora - estado.getf("atualizacao_em") < DIA:
         return ""
@@ -99,18 +107,17 @@ def verificar(estado, cfg: dict, agora: float | None = None, baixar=_baixar, for
     repo = cfg.get("repo") or ""
     if not repo or "/" not in repo:
         return ""
-    rel = json.loads(baixar(f"https://api.github.com/repos/{repo}/releases/latest", 2 * 1024 * 1024))
-    tag = str(rel.get("tag_name") or "").lstrip("vV")
+    info = json.loads(baixar(_raw(repo, "ultima.json"), 64 * 1024))
+    tag = str(info.get("versao") or "").lstrip("vV")
     if not tag or versao_tupla(tag) <= versao_tupla(VERSAO):
         return ""
     if estado.get("versao_recusada") == tag:
         return ""                                   # já voltou desta versão uma vez; espera a próxima
-    ativos = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets") or []}
     nome = f"coletor-app-{tag}.zip"
-    if nome not in ativos or f"{nome}.sig" not in ativos:
+    if info.get("pacote") != nome or info.get("assinatura") != f"{nome}.sig":
         raise ErroAtualizacao(f"a versão {tag} não tem pacote assinado")
-    pacote = baixar(ativos[nome])
-    assinatura = baixar(ativos[f"{nome}.sig"], 1024)
+    pacote = baixar(_raw(repo, nome))
+    assinatura = baixar(_raw(repo, f"{nome}.sig"), 1024)
     verificar_assinatura(pacote, assinatura)
     instalar_pacote(pacote, tag)
     LOG.info("atualizado para %s (vale a partir da próxima rodada)", tag)

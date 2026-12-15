@@ -264,11 +264,11 @@ def _pacote(versao: str, extra: dict | None = None) -> bytes:
 
 def _baixar_falso(versao, pacote, assinatura):
     def baixar(url, limite=0):
-        if url.endswith("/releases/latest"):
-            return json.dumps({"tag_name": f"v{versao}", "assets": [
-                {"name": f"coletor-app-{versao}.zip", "browser_download_url": "https://x/pkg"},
-                {"name": f"coletor-app-{versao}.zip.sig", "browser_download_url": "https://x/sig"}]}).encode()
-        return pacote if url.endswith("pkg") else assinatura
+        assert url.startswith("https://raw.githubusercontent.com/jonathannasc6/azevedo-coletor-xml/atualizacoes/")
+        if url.endswith("/ultima.json"):
+            return json.dumps({"versao": versao, "pacote": f"coletor-app-{versao}.zip",
+                               "assinatura": f"coletor-app-{versao}.zip.sig"}).encode()
+        return pacote if url.endswith(".zip") else assinatura
     return baixar
 
 
