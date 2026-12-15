@@ -69,11 +69,11 @@ recupera a rodada perdida quando o computador liga.
 
 ## Publicar uma versão
 
-1. Suba `VERSAO` em `coletor/__init__.py` e rode os testes: `AZCOL_CHAVE_PRIVADA=<pem> python -m pytest testes`.
-2. Monte: `scripts/montar.sh <coletor-base-python-3.12-win64.zip> saida <chave_privada.pem>`.
-3. Ponha o `.exe` no ramo `instaladores`. Ponha o `.zip`, o `.sig` e o novo `ultima.json`
-   (`{"versao": "x.y.z", "pacote": "coletor-app-x.y.z.zip", "assinatura": "coletor-app-x.y.z.zip.sig"}`) no ramo
-   `atualizacoes`, nessa ordem: o `ultima.json` por último.
+1. Suba `VERSAO` em `coletor/__init__.py` no `main` e rode os testes (`python -m pytest testes`).
+2. `Actions > Publicar versão > Run workflow`, modo `publicar`. O GitHub monta o instalador, assina o pacote com o
+   secret `COLETOR_CHAVE_PRIVADA`, confere a assinatura e publica nos ramos `instaladores` e `atualizacoes`, com o
+   `ultima.json` por último. Recusa se a versão não for maior que a publicada.
+3. O modo `conferir` só verifica se o secret é a chave que os coletores aceitam.
 
 A chave **privada** de assinatura nunca entra neste repositório. Sem ela, ninguém consegue publicar uma atualização
 que os coletores aceitem.

@@ -1,0 +1,65 @@
+name: Publicar versão
+# Só roda quando alguém manda (Actions > Publicar versão > Run workflow).
+# "conferir": só confere se o secret COLETOR_CHAVE_PRIVADA é a chave que os coletores aceitam.
+# "publicar": monta o instalador e o pacote assinado da VERSAO do main e publica nos ramos instaladores/atualizacoes.
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "conferir ou publicar"
+        required: true
+        default: conferir
+        type: choice
+        options: [conferir, publicar]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: pip install cryptography
+      - name: Chave (só neste job)
+        env:
+          CHAVE: ${{ secrets.COLETOR_CHAVE_PRIVADA }}
+        run: |
+          test -n "$CHAVE" || { echo "secret COLETOR_CHAVE_PRIVADA não cadastrado"; exit 1; }
+          umask 077
+          printf '%s\n' "$CHAVE" > "$RUNNER_TEMP/chave.pem"
+          python scripts/conferir_chave.py "$RUNNER_TEMP/chave.pem"
+      - name: Montar e assinar
+        if: inputs.modo == 'publicar'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nsis zip
+          git show origin/pacotes:coletor-base-python-3.12-win64.zip > /tmp/base.zip
+          scripts/montar.sh /tmp/base.zip saida "$RUNNER_TEMP/chave.pem"
+          VER="$(sed -n 's/^VERSAO = "\(.*\)"/\1/p' coletor/__init__.py)"
+          python scripts/conferir_chave.py "$RUNNER_TEMP/chave.pem" "saida/coletor-app-$VER.zip" "saida/coletor-app-$VER.zip.sig"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+      - name: Publicar nos ramos
+        if: inputs.modo == 'publicar'
+        run: |
+          git config user.name "Publicação automática"
+          git config user.email "actions@users.noreply.github.com"
+          ATUAL="$(git show origin/atualizacoes:ultima.json | python -c 'import json,sys; print(json.load(sys.stdin)["versao"])')"
+          python - "$ATUAL" "$VER" <<'PY'
+          import sys
+          t = lambda v: tuple(int(x) for x in v.split("."))
+          if t(sys.argv[2]) <= t(sys.argv[1]):
+              sys.exit(f"a versão {sys.argv[2]} não é maior que a publicada ({sys.argv[1]}); suba VERSAO no main")
+          PY
+          git worktree add -q /tmp/ins origin/instaladores && cd /tmp/ins && git checkout -q -B instaladores
+          cp "$GITHUB_WORKSPACE/saida/AzevedoColetorXML-Setup-$VER.exe" .
+          sha256sum "AzevedoColetorXML-Setup-$VER.exe" > "AzevedoColetorXML-Setup-$VER.exe.sha256.txt"
+          git add -A && git commit -qm "instalador $VER [skip ci]" && git push -q origin instaladores
+          cd "$GITHUB_WORKSPACE" && git worktree add -q /tmp/atu origin/atualizacoes && cd /tmp/atu && git checkout -q -B atualizacoes
+          cp "$GITHUB_WORKSPACE/saida/coletor-app-$VER.zip" "$GITHUB_WORKSPACE/saida/coletor-app-$VER.zip.sig" .
+          git add -A && git commit -qm "pacote $VER [skip ci]" && git push -q origin atualizacoes
+          printf '{"versao": "%s", "pacote": "coletor-app-%s.zip", "assinatura": "coletor-app-%s.zip.sig"}\n' "$VER" "$VER" "$VER" > ultima.json
+          git add ultima.json && git commit -qm "libera $VER para os coletores [skip ci]" && git push -q origin atualizacoes
+          echo "publicada a versão $VER"
+      - name: Apagar a chave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/chave.pem"
